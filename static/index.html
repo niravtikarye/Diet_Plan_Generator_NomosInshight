@@ -1,0 +1,167 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI Diet Plan Generator</title>
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    max-width: 720px;
+    margin: auto;
+    padding: 16px;
+    background: #fff;
+    color: #1d2a1f;
+  }
+  form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  input,
+  select,
+  button {
+    width: 100%;
+    padding: 8px;
+    box-sizing: border-box;
+    font: inherit;
+  }
+  button {
+    background: #237a45;
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    align-self: end;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 16px;
+  }
+  td,
+  th {
+    border-bottom: 1px solid #ddd;
+    padding: 6px;
+    text-align: left;
+  }
+  .warn {
+    background: #fff4d6;
+    padding: 8px;
+    border-radius: 6px;
+  }
+</style>
+<h1>AI Diet Plan Generator</h1>
+<form id="f">
+  <label
+    >Age<input name="age" type="number" min="18" max="65" required
+  /></label>
+  <label
+    >Sex<select name="sex">
+      <option value="male">Male</option>
+      <option value="female">Female</option>
+    </select></label
+  >
+  <label
+    >Height (cm)<input
+      name="height_cm"
+      type="number"
+      min="120"
+      max="220"
+      step="0.1"
+      required
+  /></label>
+  <label
+    >Current weight (kg)<input
+      name="current_weight_kg"
+      type="number"
+      min="35"
+      max="200"
+      step="0.1"
+      required
+  /></label>
+  <label
+    >Target weight (kg)<input
+      name="target_weight_kg"
+      type="number"
+      min="35"
+      max="200"
+      step="0.1"
+      required
+  /></label>
+  <label
+    >Diet<select name="diet_type">
+      <option value="veg">Veg</option>
+      <option value="non_veg">Non-veg</option>
+      <option value="eggitarian">Eggitarian</option>
+    </select></label
+  >
+  <label
+    >Activity<select name="activity">
+      <option value="sedentary">Sedentary</option>
+      <option value="light" selected>Light</option>
+      <option value="moderate">Moderate</option>
+      <option value="active">Active</option>
+    </select></label
+  >
+  <label
+    >Duration (weeks, optional)<input
+      name="duration_weeks"
+      type="number"
+      min="1"
+      max="104"
+  /></label>
+  <button>Generate plan</button>
+</form>
+<div id="out"></div>
+<p><small>General guidance, not medical advice.</small></p>
+<script>
+  const out = document.getElementById("out");
+  const el = (tag, text, parent = out) => {
+    const e = parent.appendChild(document.createElement(tag));
+    e.textContent = text;
+    return e;
+  };
+  document.getElementById("f").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const data = Object.fromEntries(new FormData(ev.target));
+    if (!data.duration_weeks) delete data.duration_weeks;
+    const button = ev.target.querySelector("button");
+    button.disabled = true;
+    out.textContent = "Generating...";
+    try {
+      const res = await fetch("/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const body = await res.json();
+      if (!res.ok)
+        throw new Error(
+          typeof body.detail === "string"
+            ? body.detail
+            : "Please check your inputs.",
+        );
+      out.textContent = "";
+      el(
+        "h2",
+        `${body.daily_calories} kcal/day, ${body.weeks} weeks (${body.goal})`,
+      );
+      body.warnings.forEach((w) => (el("p", w).className = "warn"));
+      body.days.forEach((d) => {
+        el("h3", `Day ${d.day}`);
+        const table = el("table", "");
+        d.meals.forEach((m) => {
+          const row = el("tr", "", table);
+          [
+            m.name,
+            m.items,
+            `${m.calories} kcal`,
+            `${m.protein_g} g protein`,
+          ].forEach((t) => el("td", t, row));
+        });
+      });
+    } catch (e) {
+      out.textContent = "";
+      el("p", e.message).className = "warn";
+    }
+    button.disabled = false;
+  };
+</script>
